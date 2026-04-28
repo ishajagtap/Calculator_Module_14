@@ -96,6 +96,16 @@ def test_edit_calculation(page: Page, live_server_url: str):
     # Wait for success
     page.wait_for_selector("#result-box.success", state="visible")
     
+    # Wait for history to update with new result (20 - 10 = 10)
+    page.wait_for_function("""
+        () => {
+            const row = document.querySelector('#history-body tr');
+            if (!row) return false;
+            const cells = row.querySelectorAll('td');
+            return cells.length >= 4 && cells[3].textContent.includes('10');
+        }
+    """)
+    
     # Verify history is updated (20 - 10 = 10)
     rows = page.locator("#history-body tr")
     expect(rows).to_have_count(1)
