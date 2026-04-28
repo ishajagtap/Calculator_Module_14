@@ -1,14 +1,43 @@
 """End-to-end tests using Playwright — simulates real browser interactions."""
+import time
 import pytest
 from playwright.sync_api import Page, expect
-
 
 # All E2E tests receive `live_server_url` from root conftest.py
 # and `page` from pytest-playwright.
 
-def _go(page: Page, url: str) -> None:
-    """Navigate and wait for the page to fully load."""
-    page.goto(url)
+def _register_and_login(page: Page, live_server_url: str):
+    """Helper to register a unique user and log them in."""
+    unique = str(int(time.time() * 1000))
+    username = f"user_{unique}"
+    email = f"{username}@example.com"
+    password = "password123"
+
+    # Register
+    page.goto(f"{live_server_url}/register")
+    page.fill("#username", username)
+    page.fill("#email", email)
+    page.fill("#password", password)
+    page.fill("#confirm-password", password)
+    page.click("#submit-btn")
+    
+    # Wait for success message to ensure registration is complete
+    expect(page.locator("#message")).to_have_class("success-msg")
+    
+    # Login
+    page.goto(f"{live_server_url}/login")
+    page.fill("#email", email)
+    page.fill("#password", password)
+    page.click("#login-btn")
+    
+    # Ensure login success and redirect
+    expect(page.locator("#message")).to_have_class("success-msg")
+    
+    # Give a short moment for token to be stored
+    page.wait_for_timeout(500)
+    
+    # Go to calculator
+    page.goto(f"{live_server_url}/calculator")
     page.wait_for_load_state("networkidle")
 
 
@@ -17,102 +46,102 @@ def _calculate(page: Page, operation: str, a: str, b: str) -> None:
     page.select_option("#operation", operation)
     page.fill("#a", a)
     page.fill("#b", b)
-    page.click("#calculate-btn")
+    page.click("#submit-btn")
     # Wait for the result box to become visible
-    page.wait_for_selector("#result-box", state="visible")
+    page.wait_for_selector("#result-box.success", state="visible")
 
 
-# ── Basic page load ────────────────────────────────────────────────────────────
+# ── BREAD Operations ────────────────────────────────────────────────────────────
 
-def test_page_title(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    expect(page).to_have_title("FastAPI Calculator")
-
-
-def test_page_has_calculate_button(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    expect(page.locator("#calculate-btn")).to_be_visible()
-
-
-def test_page_has_operation_select(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    expect(page.locator("#operation")).to_be_visible()
-
-
-# ── Arithmetic operations ──────────────────────────────────────────────────────
-
-def test_add(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "add", "5", "3")
+def test_add_and_browse_calculation(page: Page, live_server_url: str):
+    """Test Create (Add) and Read (Browse) calculation."""
+    _register_and_login(page, live_server_url)
+    
+    # Add
+    _calculate(page, "add", "15", "5")
     result_text = page.locator("#result").inner_text()
-    assert "8" in result_text
-
-
-def test_subtract(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "sub", "10", "4")
-    result_text = page.locator("#result").inner_text()
-    assert "6" in result_text
-
-
-def test_multiply(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "mul", "6", "7")
-    result_text = page.locator("#result").inner_text()
-    assert "42" in result_text
-
-
-def test_divide(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "div", "20", "4")
-    result_text = page.locator("#result").inner_text()
-    assert "5" in result_text
-
-
-def test_power(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "pow", "2", "10")
-    result_text = page.locator("#result").inner_text()
-    assert "1024" in result_text
-
-
-def test_modulus(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "mod", "10", "3")
-    result_text = page.locator("#result").inner_text()
-    assert "1" in result_text
-
-
-def test_abs_diff(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "abs_diff", "3", "10")
-    result_text = page.locator("#result").inner_text()
-    assert "7" in result_text
-
-
-# ── Error handling ────────────────────────────────────────────────────────────
-
-def test_division_by_zero_shows_error(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "div", "9", "0")
-    result_box = page.locator("#result-box")
-    expect(result_box).to_have_class("error")
-    assert "Error" in page.locator("#result").inner_text()
-
-
-# ── History updates in UI ─────────────────────────────────────────────────────
-
-def test_history_table_appears_after_calculation(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "add", "1", "2")
-    # History table should now be visible
+    assert "20" in result_text
+    
+    # Browse: Verify it appears in the history table
     expect(page.locator("#history-table")).to_be_visible()
+    rows = page.locator("#history-body tr")
+    expect(rows).to_have_count(1)
+    
+    row_text = rows.first.inner_text()
+    assert "add" in row_text
+    assert "15" in row_text
+    assert "5" in row_text
+    assert "20" in row_text
 
 
-def test_history_table_shows_result(page: Page, live_server_url: str):
-    _go(page, live_server_url)
-    _calculate(page, "mul", "3", "4")
+def test_edit_calculation(page: Page, live_server_url: str):
+    """Test Edit calculation."""
+    _register_and_login(page, live_server_url)
+    
+    # Add a calculation first
+    _calculate(page, "sub", "20", "8")
+    
+    # Click Edit button
+    page.locator(".btn-edit").first.click()
+    
+    # Verify form is populated
+    expect(page.locator("#a")).to_have_value("20")
+    expect(page.locator("#b")).to_have_value("8")
+    expect(page.locator("#operation")).to_have_value("sub")
+    
+    # Update values
+    page.fill("#b", "10")
+    page.click("#submit-btn")
+    
+    # Wait for success
+    page.wait_for_selector("#result-box.success", state="visible")
+    
+    # Verify history is updated (20 - 10 = 10)
     rows = page.locator("#history-body tr")
     expect(rows).to_have_count(1)
     row_text = rows.first.inner_text()
-    assert "12" in row_text
+    assert "10" in row_text
+
+
+def test_delete_calculation(page: Page, live_server_url: str):
+    """Test Delete calculation."""
+    _register_and_login(page, live_server_url)
+    
+    # Add a calculation
+    _calculate(page, "multiply", "4", "4")
+    
+    # Wait for table to update
+    rows = page.locator("#history-body tr")
+    expect(rows).to_have_count(1)
+    
+    # Intercept confirm dialog and accept it
+    page.on("dialog", lambda dialog: dialog.accept())
+    
+    # Click Delete button
+    page.locator(".btn-danger").first.click()
+    
+    # Verify table row is removed
+    expect(page.locator("#history-body tr")).to_have_count(0)
+    expect(page.locator("#no-history")).to_be_visible()
+
+
+# ── Negative Scenarios ────────────────────────────────────────────────────────
+
+def test_division_by_zero_shows_error(page: Page, live_server_url: str):
+    """Test division by zero handles error cleanly."""
+    _register_and_login(page, live_server_url)
+    
+    page.select_option("#operation", "divide")
+    page.fill("#a", "9")
+    page.fill("#b", "0")
+    page.click("#submit-btn")
+    
+    result_box = page.locator("#result-box")
+    expect(result_box).to_have_class("error")
+    assert "Cannot divide by zero" in page.locator("#result").inner_text()
+
+def test_unauthorized_access_redirects(page: Page, live_server_url: str):
+    """Test accessing calculator without token redirects to login."""
+    page.goto(f"{live_server_url}/calculator")
+    page.wait_for_load_state("networkidle")
+    expect(page).to_have_url(f"{live_server_url}/login")

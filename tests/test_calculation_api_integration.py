@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from app.database import Base, get_db
 from app.models import User, Calculation
 from app.security import hash_password
-from fastapi_app import app
+from fastapi_app import app, get_current_user
 
 # ── Test database setup ────────────────────────────────────────────────────────
 
@@ -52,13 +52,20 @@ def db_session():
 
 @pytest.fixture()
 def client(db_session):
+    # Create a dummy user for the override
+    dummy_user = User(id=999, username="testclient", email="client@example.com", password_hash="hash")
+    
     def override_get_db():
         try:
             yield db_session
         finally:
             pass
+            
+    def override_get_current_user():
+        return dummy_user
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_get_current_user
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

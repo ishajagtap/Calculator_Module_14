@@ -3,198 +3,386 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FastAPI Calculator</title>
+  <title>FastAPI Calculator — Premium</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --bg-color: #0B0F19;
+      --card-bg: rgba(26, 34, 53, 0.8);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text-main: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --accent-color: #3B82F6;
+      --accent-hover: #2563EB;
+      --danger-color: #EF4444;
+      --danger-hover: #DC2626;
+      --success-color: #10B981;
+      --input-bg: rgba(15, 23, 42, 0.6);
+      --input-border: rgba(255, 255, 255, 0.1);
+    }
+    
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background: #f0f2f5;
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-color);
+      color: var(--text-main);
       display: flex;
       justify-content: center;
-      padding: 40px 16px;
+      padding: 40px 20px;
       min-height: 100vh;
+      background-image: radial-gradient(circle at top right, rgba(59, 130, 246, 0.15), transparent 40%),
+                        radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.15), transparent 40%);
     }
-    .container { width: 100%; max-width: 640px; }
-    h1 { text-align: center; color: #1a1a2e; margin-bottom: 28px; font-size: 2rem; }
+
+    .app-container {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .topbar h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(to right, #60A5FA, #A78BFA);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
     .card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 28px 32px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-      margin-bottom: 24px;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      transition: transform 0.3s ease;
     }
-    label { display: block; font-weight: 600; color: #333; margin-bottom: 6px; }
+
+    .layout-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    @media(min-width: 768px) {
+      .layout-grid { grid-template-columns: 1fr 1.5fr; }
+    }
+
+    label {
+      display: block;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+
     select, input[type="number"] {
       width: 100%;
-      padding: 10px 14px;
-      border: 1px solid #ccc;
-      border-radius: 8px;
+      padding: 12px 16px;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      color: var(--text-main);
+      border-radius: 10px;
       font-size: 1rem;
-      margin-bottom: 16px;
-      transition: border-color 0.2s;
+      margin-bottom: 20px;
+      transition: all 0.2s ease;
     }
-    select:focus, input:focus { outline: none; border-color: #4361ee; }
+
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+    
+    select option {
+      background: var(--card-bg);
+      color: var(--text-main);
+    }
+
     .row { display: flex; gap: 16px; }
     .row > div { flex: 1; }
+
     button {
-      width: 100%;
-      padding: 12px;
-      background: #4361ee;
+      padding: 12px 20px;
+      background: var(--accent-color);
       color: #fff;
       border: none;
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s;
+      transition: all 0.2s ease;
+      width: 100%;
     }
-    button:hover { background: #3651d4; }
+
+    button:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+    
+    button.btn-danger {
+      background: var(--danger-color);
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      width: auto;
+    }
+    button.btn-danger:hover { background: var(--danger-hover); }
+
+    button.btn-edit {
+      background: #4B5563;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      width: auto;
+    }
+    button.btn-edit:hover { background: #6B7280; }
+
+    .logout-btn {
+      background: transparent;
+      border: 1px solid var(--danger-color);
+      color: var(--danger-color);
+      width: auto;
+    }
+    .logout-btn:hover {
+      background: var(--danger-color);
+      color: #fff;
+    }
+
     #result-box {
-      margin-top: 18px;
-      padding: 14px 18px;
-      border-radius: 8px;
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 10px;
       font-size: 1.1rem;
       font-weight: 600;
       display: none;
+      text-align: center;
+      animation: fadeIn 0.3s ease;
     }
-    #result-box.success { background: #e6f4ea; color: #1e7e34; border: 1px solid #b7dfbf; }
-    #result-box.error   { background: #fdecea; color: #c62828; border: 1px solid #f5c6cb; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th { background: #4361ee; color: #fff; padding: 10px; text-align: left; }
-    td { padding: 9px 10px; border-bottom: 1px solid #eee; }
-    tr:nth-child(even) td { background: #f8f9ff; }
-    .history-title { font-size: 1.1rem; font-weight: 700; color: #1a1a2e; margin-bottom: 14px; }
-    #no-history { color: #888; font-size: 0.95rem; }
-    .topbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-    .logout-btn {
-      padding: 8px 18px;
-      background: #ef4444;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.9rem;
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+    #result-box.success { background: rgba(16, 185, 129, 0.15); color: var(--success-color); border: 1px solid rgba(16, 185, 129, 0.3); }
+    #result-box.error { background: rgba(239, 68, 68, 0.15); color: var(--danger-color); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+    .history-title {
+      font-size: 1.2rem;
       font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s;
+      margin-bottom: 20px;
+      color: #fff;
     }
-    .logout-btn:hover { background: #dc2626; }
+
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
+    th { color: var(--text-muted); padding: 12px; text-align: left; font-weight: 500; border-bottom: 1px solid var(--card-border); }
+    td { padding: 12px; border-bottom: 1px solid var(--card-border); color: var(--text-main); vertical-align: middle; }
+    tr:hover td { background: rgba(255, 255, 255, 0.03); }
+    
+    .action-cell { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
-<div class="container">
+<div class="app-container">
   <div class="topbar">
+    <h1>Calculix</h1>
     <button class="logout-btn" onclick="logout()">Logout</button>
   </div>
-  <h1>FastAPI Calculator</h1>
 
-  <!-- Calculator Card -->
-  <div class="card">
-    <form id="calc-form">
-      <label for="operation">Operation</label>
-      <select id="operation" name="operation">
-        <option value="add">Add  (a + b)</option>
-        <option value="sub">Subtract  (a − b)</option>
-        <option value="mul">Multiply  (a × b)</option>
-        <option value="div">Divide  (a ÷ b)</option>
-        <option value="pow">Power  (a ^ b)</option>
-        <option value="root">Root  (b-th root of a)</option>
-        <option value="mod">Modulus  (a % b)</option>
-        <option value="int_divide">Integer Divide  (a // b)</option>
-        <option value="percent">Percent  ((a/b)×100)</option>
-        <option value="abs_diff">Absolute Difference  |a − b|</option>
-      </select>
+  <div class="layout-grid">
+    <!-- Calculator Form Card -->
+    <div class="card">
+      <h2 style="font-size: 1.2rem; margin-bottom: 20px;">Calculate</h2>
+      <form id="calc-form">
+        <input type="hidden" id="calc-id" name="calc-id" />
+        <label for="operation">Operation</label>
+        <select id="operation" name="operation">
+          <option value="add">Add (+)</option>
+          <option value="sub">Subtract (-)</option>
+          <option value="multiply">Multiply (×)</option>
+          <option value="divide">Divide (÷)</option>
+        </select>
 
-      <div class="row">
-        <div>
-          <label for="a">Operand A</label>
-          <input id="a" name="a" type="number" step="any" placeholder="e.g. 10" required />
+        <div class="row">
+          <div>
+            <label for="a">Operand A</label>
+            <input id="a" name="a" type="number" step="any" placeholder="e.g. 10" required />
+          </div>
+          <div>
+            <label for="b">Operand B</label>
+            <input id="b" name="b" type="number" step="any" placeholder="e.g. 5" required />
+          </div>
         </div>
-        <div>
-          <label for="b">Operand B</label>
-          <input id="b" name="b" type="number" step="any" placeholder="e.g. 5" required />
-        </div>
+
+        <button id="submit-btn" type="submit">Calculate</button>
+        <button id="cancel-edit-btn" type="button" style="display: none; background: #4B5563; margin-top: 10px;">Cancel Edit</button>
+      </form>
+
+      <div id="result-box">
+        <span id="result"></span>
       </div>
-
-      <button id="calculate-btn" type="submit">Calculate</button>
-    </form>
-
-    <div id="result-box">
-      <span id="result"></span>
     </div>
-  </div>
 
-  <!-- History Card -->
-  <div class="card">
-    <p class="history-title">Calculation History</p>
-    <div id="history-container">
-      <p id="no-history">No calculations yet.</p>
-      <table id="history-table" style="display:none;">
-        <thead>
-          <tr><th>#</th><th>Operation</th><th>A</th><th>B</th><th>Result</th></tr>
-        </thead>
-        <tbody id="history-body"></tbody>
-      </table>
+    <!-- History Card -->
+    <div class="card">
+      <div class="history-title">History</div>
+      <div id="history-container" style="overflow-x: auto;">
+        <p id="no-history" style="color: var(--text-muted);">No calculations yet.</p>
+        <table id="history-table" style="display:none;">
+          <thead>
+            <tr><th>Op</th><th>A</th><th>B</th><th>Result</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
-  // Guard: redirect to login if no token
-  if (!localStorage.getItem('token')) {
-    window.location.href = '/login';
-  }
+  const token = localStorage.getItem('token');
+  if (!token) window.location.href = '/login';
 
   function logout() {
     localStorage.removeItem('token');
     window.location.href = '/login';
   }
 
-  const form       = document.getElementById('calc-form');
-  const resultBox  = document.getElementById('result-box');
+  const form = document.getElementById('calc-form');
+  const resultBox = document.getElementById('result-box');
   const resultSpan = document.getElementById('result');
-  const noHistory  = document.getElementById('no-history');
-  const histTable  = document.getElementById('history-table');
-  const histBody   = document.getElementById('history-body');
-  let rowCount = 0;
+  const submitBtn = document.getElementById('submit-btn');
+  const cancelEditBtn = document.getElementById('cancel-edit-btn');
+  const histTable = document.getElementById('history-table');
+  const histBody = document.getElementById('history-body');
+  const noHistory = document.getElementById('no-history');
+
+  function showMessage(msg, isError = false) {
+    resultBox.style.display = 'block';
+    resultBox.className = isError ? 'error' : 'success';
+    resultSpan.textContent = msg;
+    setTimeout(() => { resultBox.style.display = 'none'; }, 5000);
+  }
+
+  async function fetchHistory() {
+    try {
+      const resp = await fetch('/calculations', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (resp.status === 401) return logout();
+      const data = await resp.json();
+      renderTable(data);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function renderTable(data) {
+    histBody.innerHTML = '';
+    if (data.length === 0) {
+      noHistory.style.display = 'block';
+      histTable.style.display = 'none';
+      return;
+    }
+    noHistory.style.display = 'none';
+    histTable.style.display = 'table';
+    
+    data.forEach(entry => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${entry.type}</td>
+        <td>${entry.a}</td>
+        <td>${entry.b}</td>
+        <td style="font-weight: 600; color: var(--success-color);">${entry.result}</td>
+        <td class="action-cell">
+          <button class="btn-edit" onclick="startEdit(${entry.id}, ${entry.a}, ${entry.b}, '${entry.type}')">Edit</button>
+          <button class="btn-danger" onclick="deleteCalculation(${entry.id})">Del</button>
+        </td>
+      `;
+      histBody.appendChild(tr);
+    });
+  }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const data = new FormData(form);
+    const id = document.getElementById('calc-id').value;
+    const a = parseFloat(document.getElementById('a').value);
+    const b = parseFloat(document.getElementById('b').value);
+    const type = document.getElementById('operation').value;
+
+    if (type === 'divide' && b === 0) {
+      return showMessage('Cannot divide by zero', true);
+    }
+
+    const payload = { a, b, type };
+    const method = id ? 'PUT' : 'POST';
+    const url = id ? `/calculations/${id}` : '/calculations';
 
     try {
-      const resp = await fetch('/calculate', { method: 'POST', body: data });
-      const json = await resp.json();
-
-      resultBox.style.display = 'block';
-      if (json.error) {
-        resultBox.className = 'error';
-        resultSpan.textContent = 'Error: ' + json.error;
+      const resp = await fetch(url, {
+        method,
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      
+      if (!resp.ok) {
+        showMessage(data.detail || 'Error', true);
       } else {
-        resultBox.className = 'success';
-        resultSpan.textContent =
-          json.a + ' ' + json.operation + ' ' + json.b + ' = ' + json.result;
-        addHistoryRow(json);
+        showMessage(`${data.a} ${data.type} ${data.b} = ${data.result}`);
+        resetForm();
+        fetchHistory();
       }
     } catch (err) {
-      resultBox.style.display = 'block';
-      resultBox.className = 'error';
-      resultSpan.textContent = 'Network error: ' + err.message;
+      showMessage('Network error', true);
     }
   });
 
-  function addHistoryRow(entry) {
-    noHistory.style.display = 'none';
-    histTable.style.display = 'table';
-    rowCount++;
-    const tr = document.createElement('tr');
-    tr.innerHTML =
-      '<td>' + rowCount + '</td>' +
-      '<td>' + entry.operation + '</td>' +
-      '<td>' + entry.a + '</td>' +
-      '<td>' + entry.b + '</td>' +
-      '<td>' + entry.result + '</td>';
-    histBody.appendChild(tr);
+  function startEdit(id, a, b, type) {
+    document.getElementById('calc-id').value = id;
+    document.getElementById('a').value = a;
+    document.getElementById('b').value = b;
+    document.getElementById('operation').value = type;
+    submitBtn.textContent = 'Update Calculation';
+    cancelEditBtn.style.display = 'block';
   }
+
+  function resetForm() {
+    form.reset();
+    document.getElementById('calc-id').value = '';
+    submitBtn.textContent = 'Calculate';
+    cancelEditBtn.style.display = 'none';
+  }
+
+  cancelEditBtn.addEventListener('click', resetForm);
+
+  async function deleteCalculation(id) {
+    if (!confirm('Delete this calculation?')) return;
+    try {
+      const resp = await fetch(`/calculations/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (resp.status === 204) {
+        fetchHistory();
+      } else {
+        const data = await resp.json();
+        showMessage(data.detail || 'Delete failed', true);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // Initial load
+  fetchHistory();
 </script>
 </body>
 </html>

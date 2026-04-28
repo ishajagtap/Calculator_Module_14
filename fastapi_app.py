@@ -21,7 +21,26 @@ from app.schemas import (
     CalculationRead,
     CalculationUpdate,
 )
-from app.security import hash_password, verify_password, create_access_token
+from app.security import hash_password, verify_password, create_access_token, SECRET_KEY, ALGORITHM
+from fastapi.security import OAuth2PasswordBearer
+from jose import jwt, JWTError
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        email: str = payload.get("sub")
+        if email is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    user = db.query(User).filter(User.email == email).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
+
 
 # ── Logging Setup ──────────────────────────────────────────────────────────────
 log_dir = Path("data/logs")
@@ -177,7 +196,7 @@ async def list_operations():
 # ── Calculation CRUD (BREAD) ──────────────────────────────────────────────────
 
 @app.post("/calculations", response_model=CalculationRead, status_code=201)
-def add_calculation(calc_in: CalculationCreate, db: Session = Depends(get_db)):
+def add_calculation(calc_in: CalculationCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Add a new calculation (Create)."""
     try:
         # Use CalculationFactory to ensure consistent results
@@ -189,38 +208,38 @@ def add_calculation(calc_in: CalculationCreate, db: Session = Depends(get_db)):
             b=calc_in.b,
             type=calc_in.type.value,
             result=result,
-            user_id=calc_in.user_id
+            user_id=current_user.id
         )
         db.add(db_calc)
         db.commit()
         db.refresh(db_calc)
-        logger.info("Calculation added: %s", db_calc.id)
+        logger.info("Calculation added: %s by user %s", db_calc.id, current_user.email)
         return db_calc
     except (DivisionByZeroError, OperationError) as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.get("/calculations", response_model=list[CalculationRead])
-def browse_calculations(db: Session = Depends(get_db)):
-    """List all calculations (Browse)."""
-    return db.query(Calculation).all()
+def browse_calculations(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """List all calculations for the current user (Browse)."""
+    return db.query(Calculation).filter(Calculation.user_id == current_user.id).all()
 
 
 @app.get("/calculations/{calc_id}", response_model=CalculationRead)
-def read_calculation(calc_id: int, db: Session = Depends(get_db)):
+def read_calculation(calc_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Retrieve a single calculation (Read)."""
-    db_calc = db.query(Calculation).filter(Calculation.id == calc_id).first()
+    db_calc = db.query(Calculation).filter(Calculation.id == calc_id, Calculation.user_id == current_user.id).first()
     if not db_calc:
-        raise HTTPException(status_code=404, detail="Calculation not found")
+        raise HTTPException(status_code=404, detail="Calculation not found or unauthorized")
     return db_calc
 
 
 @app.put("/calculations/{calc_id}", response_model=CalculationRead)
-def edit_calculation(calc_id: int, calc_update: CalculationUpdate, db: Session = Depends(get_db)):
+def edit_calculation(calc_id: int, calc_update: CalculationUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Update an existing calculation (Edit)."""
-    db_calc = db.query(Calculation).filter(Calculation.id == calc_id).first()
+    db_calc = db.query(Calculation).filter(Calculation.id == calc_id, Calculation.user_id == current_user.id).first()
     if not db_calc:
-        raise HTTPException(status_code=404, detail="Calculation not found")
+        raise HTTPException(status_code=404, detail="Calculation not found or unauthorized")
     
     # Update fields if provided
     if calc_update.a is not None:
@@ -229,8 +248,6 @@ def edit_calculation(calc_id: int, calc_update: CalculationUpdate, db: Session =
         db_calc.b = calc_update.b
     if calc_update.type is not None:
         db_calc.type = calc_update.type.value
-    if calc_update.user_id is not None:
-        db_calc.user_id = calc_update.user_id
         
     # Re-calculate result
     try:
@@ -238,7 +255,7 @@ def edit_calculation(calc_id: int, calc_update: CalculationUpdate, db: Session =
         db_calc.result = op.execute(db_calc.a, db_calc.b)
         db.commit()
         db.refresh(db_calc)
-        logger.info("Calculation updated: %s", db_calc.id)
+        logger.info("Calculation updated: %s by user %s", db_calc.id, current_user.email)
         return db_calc
     except (DivisionByZeroError, OperationError) as exc:
         db.rollback()
@@ -246,12 +263,12 @@ def edit_calculation(calc_id: int, calc_update: CalculationUpdate, db: Session =
 
 
 @app.delete("/calculations/{calc_id}", status_code=204)
-def delete_calculation(calc_id: int, db: Session = Depends(get_db)):
+def delete_calculation(calc_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Delete a calculation (Delete)."""
-    db_calc = db.query(Calculation).filter(Calculation.id == calc_id).first()
+    db_calc = db.query(Calculation).filter(Calculation.id == calc_id, Calculation.user_id == current_user.id).first()
     if not db_calc:
-        raise HTTPException(status_code=404, detail="Calculation not found")
+        raise HTTPException(status_code=404, detail="Calculation not found or unauthorized")
     db.delete(db_calc)
     db.commit()
-    logger.info("Calculation deleted: %s", calc_id)
+    logger.info("Calculation deleted: %s by user %s", calc_id, current_user.email)
     return None
